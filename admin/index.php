@@ -220,10 +220,10 @@ if ($action === 'set_tracy') {
     exit;
 }
 
-xoops_cp_header();
+$moduleWorkspace->header();
 
 $adminObject = Admin::getInstance();
-$adminObject->displayNavigation(\basename(__FILE__));
+$moduleWorkspace->navigation($adminObject, \basename(__FILE__));
 
 // --- InfoBox: Module Status ---
 $adminObject->addInfoBox(\constant('_CO_DEBUGBAR_STATS_SUMMARY'));

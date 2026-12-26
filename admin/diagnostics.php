@@ -20,10 +20,10 @@ use XoopsModules\Debugbar\Analysis\SystemDiagnostics;
 
 require_once __DIR__ . '/admin_header.php';
 
-xoops_cp_header();
+$moduleWorkspace->header();
 
 if (! AccessPolicy::isAllowed()) {
-    echo '<p style="color:#a00;font-weight:bold;">' . htmlspecialchars(_AM_DEBUGBAR_DIAG_FORBIDDEN, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
+    echo '<p style="color:var(--danger, #a00);font-weight:bold;">' . htmlspecialchars(_AM_DEBUGBAR_DIAG_FORBIDDEN, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
     require_once __DIR__ . '/admin_footer.php';
 
     return;
@@ -31,7 +31,7 @@ if (! AccessPolicy::isAllowed()) {
 
 /** @var Admin $adminObject */
 $adminObject = Admin::getInstance();
-$adminObject->displayNavigation(basename(__FILE__));
+$moduleWorkspace->navigation($adminObject, basename(__FILE__));
 
 $esc = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $cssFile = XOOPS_ROOT_PATH . '/modules/debugbar/assets-custom/admin-diagnostics.css';

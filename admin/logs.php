@@ -8,7 +8,7 @@ use XoopsModules\Debugbar\Analysis\LogCatalog;
 use XoopsModules\Debugbar\Analysis\MonologLogParser;
 
 require_once __DIR__ . '/admin_header.php';
-xoops_cp_header();
+$moduleWorkspace->header();
 
 // This page renders log file contents — statements, paths, and whatever a
 // module chose to log. It belongs behind the same gate as Analytics and
@@ -16,14 +16,14 @@ xoops_cp_header();
 // module itself to be enabled; being a module admin alone is not the bar. This
 // was the one data-exposing page still gated only by admin_header.php.
 if (! AccessPolicy::isAllowed()) {
-    echo '<p style="color:#a00;font-weight:bold;">' . htmlspecialchars(_AM_DEBUGBAR_LOGS_FORBIDDEN, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
+    echo '<p style="color:var(--danger, #a00);font-weight:bold;">' . htmlspecialchars(_AM_DEBUGBAR_LOGS_FORBIDDEN, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
     require_once __DIR__ . '/admin_footer.php';
 
     return;
 }
 
 $adminObject = \Xmf\Module\Admin::getInstance();
-$adminObject->displayNavigation(basename(__FILE__));
+$moduleWorkspace->navigation($adminObject, basename(__FILE__));
 
 $varPath = defined('XOOPS_VAR_PATH') && XOOPS_VAR_PATH !== ''
     ? XOOPS_VAR_PATH

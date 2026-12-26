@@ -23,10 +23,10 @@ use Xmf\Module\Admin;
 /** @var Admin $adminObject */
 
 require_once __DIR__ . '/admin_header.php';
-xoops_cp_header();
+$moduleWorkspace->header();
 
-$adminObject->displayNavigation(basename(__FILE__));
+$moduleWorkspace->navigation($adminObject, basename(__FILE__));
 $adminObject::setPaypal('xoopsfoundation@gmail.com');
-$adminObject->displayAbout(false);
+echo class_exists(\Xoops\ModuleTools\Admin\ModuleWorkspace::class) ? \Xoops\ModuleTools\Admin\Workspace::moduleAbout($GLOBALS['xoopsModule'], 'xoopsfoundation@gmail.com') : $adminObject->renderAbout(false);
 
 require_once __DIR__ . '/admin_footer.php';

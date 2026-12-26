@@ -4,6 +4,13 @@ All notable changes to the XOOPS DebugBar module are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses semantic versioning.
 
+## [Unreleased]
+
+### Added
+
+- On XOOPS 2.8 the administration uses the shared design of ModuleTools: tabs, search and the same look as other modules. On XOOPS 2.7 it stays as it was.
+- Text colors in the administration follow the theme, so they can be read in dark mode.
+
 ## [1.4.5] - 2026-12-22
 
 ### Fixed
