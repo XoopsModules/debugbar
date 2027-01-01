@@ -226,6 +226,7 @@ final class RecordingStore
         if ($handle === false) {
             return null;
         }
+
         try {
             return flock($handle, LOCK_EX) ? $do() : null;
         } finally {
@@ -266,6 +267,7 @@ final class RecordingStore
         if ($handle === false) {
             return;
         }
+
         try {
             fgets($handle); // the guard
             while (($line = fgets($handle)) !== false) {
