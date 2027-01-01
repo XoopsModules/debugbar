@@ -68,7 +68,7 @@ final class ErrorScreenToolStatusTest extends TestCase
     public static function situations(): iterable
     {
         foreach ([
-            ['xtracy', 'tracy', 'xwhoops', 'The start page of xTracy 1.0.0-Beta2 and later shows how to add it.'],
+            ['xtracy', 'tracy', 'xwhoops', 'Install xTracy 1.0.0-Beta2 or later and open it in the administration: its start page shows how to add the library.'],
             ['xwhoops', 'whoops', 'xtracy', 'xWhoops 2.0.0-Beta3 and later bundle it in release packages. For a git checkout, run "composer install --no-dev" in modules/xwhoops.'],
         ] as [$provider, $legacy, $other, $install]) {
             $inactive = 'Installed, not active';

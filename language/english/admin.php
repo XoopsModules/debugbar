@@ -138,7 +138,7 @@ declare(strict_types=1);
 \define('_AM_DEBUGBAR_TOOLBAR_BAD_TOKEN', 'The security token expired. The DebugBar toolbar was not changed.');
 \define('_AM_DEBUGBAR_TRACY', 'Tracy toolbar');
 \define('_AM_DEBUGBAR_WHOOPS', 'Whoops error screen');
-\define('_AM_DEBUGBAR_TRACY_HINT_LIBRARY', 'The Tracy library is missing. The start page of xTracy 1.0.0-Beta2 and later shows how to add it.');
+\define('_AM_DEBUGBAR_TRACY_HINT_LIBRARY', 'The Tracy library is missing. Install xTracy 1.0.0-Beta2 or later and open it in the administration: its start page shows how to add the library.');
 \define('_AM_DEBUGBAR_TRACY_HINT_DISABLED_IN_FILE', 'Tracy is switched off in xoops_data/data/debug.php. Set "enabled" to true in the "xtracy" block to start it.');
 \define('_AM_DEBUGBAR_WHOOPS_HINT_LIBRARY', 'The Whoops library is missing. xWhoops 2.0.0-Beta3 and later bundle it in release packages. For a git checkout, run "composer install --no-dev" in modules/xwhoops.');
 \define('_AM_DEBUGBAR_ERROR_TOOL_HINT_MODULE', 'The %s module is not active. Install or activate it under Modules.');
