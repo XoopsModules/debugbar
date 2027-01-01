@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- New page **Record**: measures all page views for 5 to 60 minutes, stops by itself, and shows the time per block, module and page, with suggestions in plain words. It works without debug mode and without Xdebug. Visitors see nothing of it, and it stores no SQL and nothing about visitors.
 - On XOOPS 2.8 the administration uses the shared design of ModuleTools: tabs, search and the same look as other modules. On XOOPS 2.7 it stays as it was.
 - Text colors in the administration follow the theme, so they can be read in dark mode.
 

@@ -46,6 +46,10 @@ Shows the effective runtime state and provides CSRF-protected controls for:
 
 The Tracy control is deliberately absent on standard installations. DebugBar never installs, loads, or requires Tracy.
 
+### Record
+
+For the question "why is my site slow?". Choose 5 to 60 minutes and use the site as usual. DebugBar measures every page view, also those of visitors, and stops by itself. Then it shows where the time goes (start of XOOPS, blocks, modules, theme) and what you can do. Debug mode, the toolbar and Xdebug are not needed. Only times, names of blocks and modules, and paths are stored, in `xoops_data/debugbar/recordings`; the newest 5 recordings are kept. Only webmasters can use it.
+
 ### Analytics
 
 Displays stored request profiles, slow URLs, N+1 candidates, per-module comparisons, recent budget violations, flight-recorder snapshots, OPcache health, and available Xdebug cachegrind profiles. Stored profile retention and row limits are configurable.

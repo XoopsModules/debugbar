@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace XoopsModules\Debugbar\Collector;
 
+use XoopsModules\Debugbar\Recording\RequestRecorder;
+
 /**
  * DebugBar Module - Preload Event Spy
  *
@@ -117,6 +119,9 @@ final class PreloadEventSpy extends \ArrayObject
 
     private int $dropped = 0;
 
+    /** Measures the page view while a recording runs. */
+    private ?RequestRecorder $recorder = null;
+
     /**
      * Substitute a spy for the live event table.
      *
@@ -139,6 +144,11 @@ final class PreloadEventSpy extends \ArrayObject
         } catch (\Throwable) {
             return null;
         }
+    }
+
+    public function setRecorder(RequestRecorder $recorder): void
+    {
+        $this->recorder = $recorder;
     }
 
     /** Put the plain array back, discarding the spy. */
@@ -212,8 +222,9 @@ final class PreloadEventSpy extends \ArrayObject
     }
 
     /** Accumulate one listener's wall time onto its dispatch. */
-    public function addListenerTime(int $index, float $milliseconds): void
+    public function addListenerTime(int $index, float $milliseconds, string $listener = ''): void
     {
+        $this->recorder?->listener($listener, $milliseconds);
         if (isset($this->records[$index])) {
             $this->records[$index]['ms'] += $milliseconds;
         }
@@ -238,6 +249,7 @@ final class PreloadEventSpy extends \ArrayObject
     /** Record a dispatch; returns its index, or null once the cap is reached. */
     private function record(string $key, int $listeners): ?int
     {
+        $this->recorder?->event($key);
         if (count($this->records) >= self::RECORD_CAP) {
             $this->dropped++;
 

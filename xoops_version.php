@@ -22,8 +22,8 @@ xoops_loadLanguage('modinfo', basename(__DIR__));
 $modversion = [];
 
 // --- Module Info ---
-$modversion['version']      = '1.4.5';
-$modversion['release_date'] = '2026/12/22';
+$modversion['version']      = '1.5.0-Beta1';
+$modversion['release_date'] = '2027/01/01';
 $modversion['name']         = _MI_DEBUGBAR_NAME;
 $modversion['description']  = _MI_DEBUGBAR_DSC;
 $modversion['author']       = 'XOOPS Project';

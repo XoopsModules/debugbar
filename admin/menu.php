@@ -41,6 +41,12 @@ $adminmenu[] = [
 ];
 
 $adminmenu[] = [
+    'title' => _MI_DEBUGBAR_MENU_RECORD,
+    'link' => 'admin/record.php',
+    'icon' => $pathIcon32 . '/stats.png',
+];
+
+$adminmenu[] = [
     'title' => _MI_DEBUGBAR_MENU_ANALYTICS,
     'link' => 'admin/analytics.php',
     'icon' => $pathIcon32 . '/stats.png',

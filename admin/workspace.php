@@ -19,6 +19,7 @@ return (static function (): array {
     $looks = [
         'about' => ['tools', 'circle-info'],
         'logs' => ['list', 'list'],
+        'record' => ['tools', 'stopwatch'],
     ];
     $pages = ['home' => ['label' => 'Home', 'url' => 'index.php', 'kind' => 'home', 'icon' => 'house']];
 

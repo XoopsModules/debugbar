@@ -46,6 +46,19 @@ defined('XOOPS_ROOT_PATH') || exit('Restricted access');
 final class AccessPolicy
 {
     /**
+     * A member of the webmaster group, also while debug mode is off.
+     *
+     * For the recordings only. They hold times and names, no SQL and no error texts, and an
+     * administrator should not have to switch on debug mode on a live site to measure it.
+     */
+    public static function isSiteAdmin(): bool
+    {
+        $user = $GLOBALS['xoopsUser'] ?? null;
+
+        return $user instanceof \XoopsUser && \in_array((int) \constant('XOOPS_GROUP_ADMIN'), array_map('intval', $user->getGroups()), true);
+    }
+
+    /**
      * Pure decision: allowed only when the caller is a module admin, XOOPS
      * debug mode is on (non-zero), and the module's own enable switch is on.
      *
