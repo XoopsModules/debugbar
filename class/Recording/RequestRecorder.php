@@ -24,6 +24,10 @@ final class RequestRecorder
         'coreheaderstart' => 'header',
         'coreheaderend' => 'body',
         'corefooterstart' => 'footer',
+        // The administration. XOOPS 2.7 reports only the second one.
+        'systemclassguiheaderstart' => 'header',
+        'systemclassguiheader' => 'body',
+        'systemclassguifooterstart' => 'footer',
     ];
 
     /** @var array<string, float> */
@@ -128,6 +132,8 @@ final class RequestRecorder
 
         return [
             'ms' => round($total, 1),
+            // false: an image, a style sheet, a redirect, an answer to a script
+            'full' => isset($this->marks['body']) || isset($this->marks['footer']),
             'parts' => array_map(static fn (float $ms): float => round($ms, 1), [
                 'start' => $before,
                 'boot' => $boot,

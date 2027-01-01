@@ -24,10 +24,11 @@ final class RecordingAdvisor
 
     /**
      * @param Environment $environment
+     * @param RecordingReport|null $others requests that are not pages
      *
      * @return list<Finding> the most important first
      */
-    public static function advise(RecordingReport $report, array $environment): array
+    public static function advise(RecordingReport $report, array $environment, bool $admin = false, ?RecordingReport $others = null): array
     {
         $found = [];
         $add = static function (string $key, string $level, float $ms, string|int ...$args) use (&$found): void {
@@ -46,7 +47,7 @@ final class RecordingAdvisor
             $add('OPCACHE_FULL', 'medium', 0.0);
         }
         if ($environment['xdebug'] !== '' && $environment['xdebug'] !== 'off') {
-            $add('XDEBUG', 'medium', 0.0, $environment['xdebug']);
+            $add('XDEBUG', 'high', INF, $environment['xdebug']);
         }
         if ($environment['debug_mode']) {
             $add('DEBUG_MODE', 'info', 0.0);
@@ -75,6 +76,12 @@ final class RecordingAdvisor
         $start = $report->parts['start'] ?? 0.0;
         if ($matters($start, 60, 0.15)) {
             $add('START', $level($start), $start, $round($start), $percent($start), $environment['modules']);
+        }
+        if ($admin && $matters($report->pageFloor, 200, 0.20)) {
+            $add('ADMIN_MENU', $level($report->pageFloor), $report->pageFloor, $round($report->pageFloor), $percent($report->pageFloor), $environment['modules']);
+        }
+        if ($others !== null && $others->views >= 2 * $report->views && $others->avg >= 200) {
+            $add('OTHERS', 'medium', $others->avg, $others->views, $round($others->avg), $others->mostUsed());
         }
         foreach ($report->modules as $module => $ms) {
             if (in_array($module, ['', 'system', 'debugbar'], true) || ! $matters($ms, 20, 0.05)) {

@@ -115,17 +115,22 @@ foreach ($recordings as $recording) {
 }
 if ($shown !== null) {
     $rows = $store->rows($shown['id']);
-    $front = array_values(array_filter($rows, static fn (array $row): bool => ($row['admin'] ?? false) !== true));
-    $admin = array_values(array_filter($rows, static fn (array $row): bool => ($row['admin'] ?? false) === true));
-    $area = Request::getCmd('area', $front === [] && $admin !== [] ? 'admin' : 'site', 'GET') === 'admin' ? 'admin' : 'site';
-    $report = new RecordingReport($area === 'admin' ? $admin : $front);
+    $areas = RecordingReport::split($rows);
+    $area = Request::getCmd('area', '', 'GET');
+    if (! isset($areas[$area])) {
+        $area = $areas['site'] === [] && $areas['admin'] !== [] ? 'admin' : 'site';
+    }
+    $report = new RecordingReport($areas[$area]);
 
     echo '<h3>' . $esc(sprintf(_AM_DEBUGBAR_REC_TITLE, formatTimestamp($shown['started'], 'm'))) . '</h3><p>';
-    foreach (['site' => [_AM_DEBUGBAR_REC_SITE, count($front)], 'admin' => [_AM_DEBUGBAR_REC_ADMIN, count($admin)]] as $key => [$label, $views]) {
-        $text = $esc(sprintf($label, $views));
+    foreach (['site' => _AM_DEBUGBAR_REC_SITE, 'admin' => _AM_DEBUGBAR_REC_ADMIN, 'other' => _AM_DEBUGBAR_REC_OTHER] as $key => $label) {
+        $text = $esc(sprintf($label, count($areas[$key])));
         echo $key === $area ? '<strong aria-current="true">' . $text . '</strong> ' : '<a href="record.php?id=' . $esc($shown['id']) . '&amp;area=' . $key . '">' . $text . '</a> ';
     }
     echo '</p>';
+    if ($area === 'other') {
+        echo '<p>' . $esc(_AM_DEBUGBAR_REC_OTHER_DSC) . '</p>';
+    }
 
     if ($report->views === 0) {
         echo '<p>' . $esc($active !== null && $active['id'] === $shown['id'] ? _AM_DEBUGBAR_REC_WAITING : _AM_DEBUGBAR_REC_EMPTY) . '</p>';
@@ -138,7 +143,12 @@ if ($shown !== null) {
 
     // Suggestions. The settings are those of now, the times those of the recording.
     echo '<h3>' . $esc(_AM_DEBUGBAR_REC_ADVICE) . '</h3>';
-    $findings = RecordingAdvisor::advise($report, RecordingAdvisor::environment());
+    $findings = RecordingAdvisor::advise(
+        $report,
+        RecordingAdvisor::environment(),
+        $area === 'admin',
+        $area === 'site' ? new RecordingReport(array_values(array_filter($areas['other'], static fn (array $row): bool => ($row['admin'] ?? false) !== true))) : null,
+    );
     $important = false;
     foreach ($findings as $finding) {
         $important = $important || $finding['level'] !== 'info';
@@ -194,7 +204,7 @@ if ($recordings !== []) {
             $form('<input type="hidden" name="op" value="delete"><input type="hidden" name="id" value="' . $esc($recording['id']) . '">', _AM_DEBUGBAR_REC_DELETE),
         ];
     }
-    echo $table([_AM_DEBUGBAR_REC_H_STARTED, _AM_DEBUGBAR_REC_H_DURATION, _AM_DEBUGBAR_REC_H_VIEWS, ''], $cells);
+    echo $table([_AM_DEBUGBAR_REC_H_STARTED, _AM_DEBUGBAR_REC_H_DURATION, _AM_DEBUGBAR_REC_H_REQUESTS, ''], $cells);
 }
 echo '</div>';
 

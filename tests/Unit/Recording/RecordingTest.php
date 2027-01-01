@@ -151,6 +151,51 @@ final class RecordingTest extends TestCase
         $row = $recorder->finish(static fn (string $class): string => $class);
         self::assertSame(500.0, $row['ms']);
         self::assertSame(500.0, array_sum($row['parts']));
+        self::assertFalse($row['full']);
+    }
+
+    public function testAPageOfTheAdministrationIsAFullPage(): void
+    {
+        foreach (['systemclassguiheader', 'systemclassguifooterstart', 'coreheaderend'] as $event) {
+            $recorder = new RequestRecorder(1.0, 1.1, static fn (): float => 1.5);
+            $recorder->event($event);
+            self::assertTrue($recorder->finish(static fn (string $class): string => $class)['full'], $event);
+        }
+    }
+
+    public function testImagesDoNotHideTheMainMenu(): void
+    {
+        $menu = [['name' => 'Main Menu', 'module' => 'system', 'func' => 'b_system_main_show', 'ms' => 600, 'cached' => false]];
+        $rows = [
+            ...array_fill(0, 2, $this->row(2000, $menu, ['full' => true])),
+            ...array_fill(0, 15, $this->row(500, [], ['full' => false, 'url' => '/image.php'])),
+            $this->row(900, [], ['full' => true, 'admin' => true]),
+        ];
+        $areas = RecordingReport::split($rows);
+        self::assertSame([2, 1, 15], [count($areas['site']), count($areas['admin']), count($areas['other'])]);
+        $found = RecordingAdvisor::advise(new RecordingReport($areas['site']), self::CALM, false, new RecordingReport($areas['other']));
+        self::assertSame(['MAIN_MENU', 'OTHERS', 'FEW_VIEWS'], array_column($found, 'key'));
+        self::assertSame([600, 30, 20], $found[0]['args']);
+        self::assertSame([15, 500, '/image.php'], $found[1]['args']);
+    }
+
+    public function testAnOlderRecordingIsSplit(): void
+    {
+        $areas = RecordingReport::split([$this->row(1, [], ['parts' => ['render' => 5]]), $this->row(1, []), $this->row(1, [], ['admin' => true])]);
+        self::assertSame([1, 1, 1], array_map(count(...), array_values($areas)));
+    }
+
+    public function testWhatAllPagesOfTheAdministrationShareIsFound(): void
+    {
+        $page = fn (string $url, float $ms): array => $this->row(3000, [], ['url' => $url, 'parts' => ['page' => $ms]]);
+        $rows = [$page('/a', 2400), $page('/a', 2300), $page('/b', 2500), $page('/c', 2900), $page('/c', 2900)];
+        $report = new RecordingReport($rows);
+        self::assertSame(2300.0, $report->pageFloor);
+        self::assertSame(['ADMIN_MENU'], array_column(RecordingAdvisor::advise($report, self::CALM, true), 'key'));
+        self::assertSame([], RecordingAdvisor::advise($report, self::CALM));
+        $rows[] = $page('/fast', 20);
+        self::assertSame([], RecordingAdvisor::advise(new RecordingReport($rows), self::CALM, true));
+        self::assertSame(0.0, (new RecordingReport(array_slice($rows, 0, 3)))->pageFloor, 'two pages are not enough');
     }
 
     public function testTheReportAverages(): void
@@ -200,9 +245,9 @@ final class RecordingTest extends TestCase
             ['name' => 'Login', 'module' => 'system', 'func' => 'b_system_login_show', 'ms' => 90, 'cached' => false],
         ], ['parts' => ['start' => 200], 'listeners' => ['seo' => 60, 'protector' => 95, 'system' => 300, 'debugbar' => 500]]));
         $found = RecordingAdvisor::advise(new RecordingReport($rows), ['opcache' => false, 'xdebug' => 'debug', 'modules' => 182] + self::CALM);
-        self::assertSame(['OPCACHE_OFF', 'MAIN_MENU', 'START', 'BLOCK', 'MODULE', 'XDEBUG', 'PROTECTOR', 'BLOCK_PERSONAL'], array_column($found, 'key'));
-        self::assertSame([400, 40, 182], $found[1]['args']);
-        self::assertSame(['News', 90, 9], $found[3]['args']);
+        self::assertSame(['OPCACHE_OFF', 'XDEBUG', 'MAIN_MENU', 'START', 'BLOCK', 'MODULE', 'PROTECTOR', 'BLOCK_PERSONAL'], array_column($found, 'key'));
+        self::assertSame([400, 40, 182], $found[2]['args']);
+        self::assertSame(['News', 90, 9], $found[4]['args']);
     }
 
     public function testEverySuggestionHasItsTextsWithTheRightPlaceholders(): void

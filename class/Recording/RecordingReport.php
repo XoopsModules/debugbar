@@ -36,12 +36,15 @@ final class RecordingReport
     /** @var list<PageRow> */
     public readonly array $pages;
 
+    /** What the code of the page takes at least, whichever page it is; 0 when fewer than three pages were seen */
+    public readonly float $pageFloor;
+
     /** @param list<array<string, mixed>> $rows */
     public function __construct(array $rows)
     {
         $this->views = count($rows);
         $count = max(1, $this->views);
-        $times = $parts = $blocks = $modules = $pages = [];
+        $times = $parts = $blocks = $modules = $pages = $floors = [];
         $queries = 0;
         $queryMs = 0.0;
         $timed = 0;
@@ -77,6 +80,8 @@ final class RecordingReport
             $pages[$url]['sum'] += $ms;
             $pages[$url]['max'] = max($pages[$url]['max'], $ms);
             $pages[$url]['queries'] += $rowQueries;
+            $pageMs = self::number($rowParts['page'] ?? 0);
+            $floors[$url] = min($floors[$url] ?? $pageMs, $pageMs);
         }
         sort($times);
         $middle = intdiv($this->views, 2);
@@ -102,6 +107,38 @@ final class RecordingReport
         }
         usort($pageRows, static fn (array $a, array $b): int => $b['avg'] <=> $a['avg']);
         $this->pages = $pageRows;
+        $this->pageFloor = count($floors) < 3 ? 0.0 : min($floors);
+    }
+
+    /**
+     * A site answers more than pages: images through image.php, style sheets, scripts, redirects.
+     * They have no blocks and no theme, so together with pages they would spoil every average.
+     *
+     * @param list<array<string, mixed>> $rows
+     *
+     * @return array{site: list<array<string, mixed>>, admin: list<array<string, mixed>>, other: list<array<string, mixed>>}
+     */
+    public static function split(array $rows): array
+    {
+        $areas = ['site' => [], 'admin' => [], 'other' => []];
+        foreach ($rows as $row) {
+            $admin = ($row['admin'] ?? false) === true;
+            $parts = is_array($row['parts'] ?? null) ? $row['parts'] : [];
+            // Recordings of the first test version do not say what a request was
+            $full = $row['full'] ?? ($admin || self::number($parts['render'] ?? 0) > 0);
+            $areas[$full !== true ? 'other' : ($admin ? 'admin' : 'site')][] = $row;
+        }
+
+        return $areas;
+    }
+
+    /** The path that was asked for most often */
+    public function mostUsed(): string
+    {
+        $views = array_column($this->pages, 'views', 'url');
+        arsort($views);
+
+        return (string) array_key_first($views);
     }
 
     /** @return float 0 to 1 */
