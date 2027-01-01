@@ -41,8 +41,7 @@ if ($op !== '') {
         $started = $store->start(Request::getInt('minutes', 15, 'POST'), $now);
         $message = $started === null ? _AM_DEBUGBAR_REC_FAILED : _AM_DEBUGBAR_REC_STARTED;
     } elseif ($op === 'stop') {
-        $store->stop($now);
-        $message = _AM_DEBUGBAR_REC_STOPPED;
+        $message = $store->stop($now) ? _AM_DEBUGBAR_REC_STOPPED : _AM_DEBUGBAR_REC_FAILED;
     } elseif ($op === 'delete') {
         $message = $store->delete(Request::getString('id', '', 'POST')) ? _AM_DEBUGBAR_REC_DELETED : _AM_DEBUGBAR_REC_FAILED;
     }
@@ -91,7 +90,7 @@ echo '<style>
 $active = $store->active($now);
 if ($active !== null) {
     echo '<div class="debugbar-rec-box debugbar-rec-medium" role="status"><p><strong>'
-        . $esc(sprintf(_AM_DEBUGBAR_REC_RUNNING, (int) ceil(($active['until'] - $now) / 60), count($store->rows($active['id'])))) . '</strong></p><p>'
+        . $esc(sprintf(_AM_DEBUGBAR_REC_RUNNING, (int) ceil(($active['until'] - $now) / 60), $store->count($active['id']))) . '</strong></p><p>'
         . $esc(_AM_DEBUGBAR_REC_RUNNING_DSC) . '</p>'
         . $form('<input type="hidden" name="op" value="stop">', _AM_DEBUGBAR_REC_STOP)
         . '<a href="record.php?id=' . $esc($active['id']) . '">' . $esc(_AM_DEBUGBAR_REC_REFRESH) . '</a></div>';
@@ -114,17 +113,27 @@ foreach ($recordings as $recording) {
     }
 }
 if ($shown !== null) {
-    $rows = $store->rows($shown['id']);
-    $areas = RecordingReport::split($rows);
-    $area = Request::getCmd('area', '', 'GET');
-    if (! isset($areas[$area])) {
-        $area = $areas['site'] === [] && $areas['admin'] !== [] ? 'admin' : 'site';
+    // The file is read again for each list. All rows of a large recording at once would need much memory.
+    $pick = static function (string $area, bool $website = false) use ($store, $shown): \Generator {
+        foreach ($store->rows($shown['id']) as $row) {
+            if (RecordingReport::area($row) === $area && ! ($website && ($row['admin'] ?? false) === true)) {
+                yield $row;
+            }
+        }
+    };
+    $counts = ['site' => 0, 'admin' => 0, 'other' => 0];
+    foreach ($store->rows($shown['id']) as $row) {
+        ++$counts[RecordingReport::area($row)];
     }
-    $report = new RecordingReport($areas[$area]);
+    $area = Request::getCmd('area', '', 'GET');
+    if (! isset($counts[$area])) {
+        $area = $counts['site'] === 0 && $counts['admin'] > 0 ? 'admin' : 'site';
+    }
+    $report = new RecordingReport($pick($area));
 
     echo '<h3>' . $esc(sprintf(_AM_DEBUGBAR_REC_TITLE, formatTimestamp($shown['started'], 'm'))) . '</h3><p>';
     foreach (['site' => _AM_DEBUGBAR_REC_SITE, 'admin' => _AM_DEBUGBAR_REC_ADMIN, 'other' => _AM_DEBUGBAR_REC_OTHER] as $key => $label) {
-        $text = $esc(sprintf($label, count($areas[$key])));
+        $text = $esc(sprintf($label, $counts[$key]));
         echo $key === $area ? '<strong aria-current="true">' . $text . '</strong> ' : '<a href="record.php?id=' . $esc($shown['id']) . '&amp;area=' . $key . '">' . $text . '</a> ';
     }
     echo '</p>';
@@ -135,8 +144,8 @@ if ($shown !== null) {
     if ($report->views === 0) {
         echo '<p>' . $esc($active !== null && $active['id'] === $shown['id'] ? _AM_DEBUGBAR_REC_WAITING : _AM_DEBUGBAR_REC_EMPTY) . '</p>';
     } else {
-        echo '<p>' . $esc(sprintf(_AM_DEBUGBAR_REC_SUMMARY, $report->views, (int) round($report->avg), (int) round($report->median), (int) round($report->max), $report->queries)) . '</p>';
-        if ($report->median < 200) {
+        echo '<p>' . $esc(sprintf($area === 'other' ? _AM_DEBUGBAR_REC_SUMMARY_OTHER : _AM_DEBUGBAR_REC_SUMMARY, $report->views, (int) round($report->avg), (int) round($report->median), (int) round($report->max), $report->queries)) . '</p>';
+        if ($area !== 'other' && $report->median < 200) {
             echo '<div class="debugbar-rec-box debugbar-rec-good"><p>' . $esc(_AM_DEBUGBAR_REC_FAST) . '</p></div>';
         }
     }
@@ -147,7 +156,7 @@ if ($shown !== null) {
         $report,
         RecordingAdvisor::environment(),
         $area === 'admin',
-        $area === 'site' ? new RecordingReport(array_values(array_filter($areas['other'], static fn (array $row): bool => ($row['admin'] ?? false) !== true))) : null,
+        $area === 'site' ? new RecordingReport($pick('other', true)) : null,
     );
     $important = false;
     foreach ($findings as $finding) {
@@ -200,7 +209,7 @@ if ($recordings !== []) {
         $cells[] = [
             '<a href="record.php?id=' . $esc($recording['id']) . '">' . $esc(formatTimestamp($recording['started'], 'm')) . '</a>',
             $esc(sprintf(_AM_DEBUGBAR_REC_MINUTES, max(1, (int) round((min($recording['until'], $now) - $recording['started']) / 60)))),
-            (string) count($store->rows($recording['id'])),
+            (string) $store->count($recording['id']),
             $form('<input type="hidden" name="op" value="delete"><input type="hidden" name="id" value="' . $esc($recording['id']) . '">', _AM_DEBUGBAR_REC_DELETE),
         ];
     }

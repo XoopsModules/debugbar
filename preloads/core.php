@@ -434,16 +434,17 @@ class DebugbarCorePreload extends XoopsPreloadItem
         // At the very end, so that pages that stop early (a redirect, a download) count, too
         register_shutdown_function(static function () use ($recorder, $store, $recording): void {
             try {
-                $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+                // Without the query: an address inside a parameter says nothing about this page
+                $url = RequestShape::normalizePath((string) ($_SERVER['REQUEST_URI'] ?? ''), 200);
                 // The pages of DebugBar itself would only blur the picture
-                if (str_contains($uri, '/modules/debugbar/')) {
+                if (str_contains($url, '/modules/debugbar/')) {
                     return;
                 }
                 $module = $GLOBALS['xoopsModule'] ?? null;
                 $store->append($recording['id'], [
-                    'url' => RequestShape::normalizePath($uri, 200),
+                    'url' => $url,
                     'module' => $module instanceof \XoopsModule ? (string) $module->getVar('dirname', 'n') : '',
-                    'admin' => str_contains($uri, '/admin/') || str_contains($uri, '/admin.php'),
+                    'admin' => str_contains($url, '/admin/') || str_contains($url, '/admin.php'),
                 ] + $recorder->finish(static function (string $class): string {
                     $file = class_exists($class, false) ? str_replace('\\', '/', (string) (new \ReflectionClass($class))->getFileName()) : '';
 

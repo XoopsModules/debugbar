@@ -11,6 +11,10 @@ use XoopsModules\Debugbar\Recording\RecordingReport;
 use XoopsModules\Debugbar\Recording\RecordingStore;
 use XoopsModules\Debugbar\Recording\RequestRecorder;
 
+if (! defined('XOOPS_ROOT_PATH')) {
+    define('XOOPS_ROOT_PATH', dirname(__DIR__, 3));
+}
+
 #[CoversClass(RecordingStore::class)]
 #[CoversClass(RequestRecorder::class)]
 #[CoversClass(RecordingReport::class)]
@@ -48,7 +52,7 @@ final class RecordingTest extends TestCase
         self::assertSame(1300, $meta['until']);
         self::assertSame($meta, $store->active(1299));
         self::assertNull($store->active(1300));
-        self::assertFileDoesNotExist($this->dir . '/active.json');
+        self::assertFileDoesNotExist($this->dir . '/active.php');
         self::assertCount(1, $store->all(), 'the results stay');
         self::assertFileExists($this->dir . '/.htaccess');
     }
@@ -62,7 +66,7 @@ final class RecordingTest extends TestCase
     {
         $store = new RecordingStore($this->dir);
         $store->start(60, 1000);
-        $store->stop(1100);
+        self::assertTrue($store->stop(1100));
         self::assertNull($store->active(1101));
         self::assertSame(1100, $store->all()[0]['until']);
     }
@@ -72,22 +76,81 @@ final class RecordingTest extends TestCase
         $store = new RecordingStore($this->dir);
         $id = $store->start(5, 1000)['id'] ?? '';
         self::assertTrue($store->append($id, ['ms' => 12.5, 'url' => "/\xff"], 1001));
-        file_put_contents($this->dir . '/' . $id . '.jsonl', "broken\n", FILE_APPEND);
-        self::assertSame(12.5, $store->rows($id)[0]['ms']);
-        self::assertCount(1, $store->rows($id));
+        file_put_contents($this->dir . '/' . $id . '.rows.php', "broken\n", FILE_APPEND);
+        self::assertSame([12.5], array_column(iterator_to_array($store->rows($id)), 'ms'));
+        self::assertSame(2, $store->count($id));
         self::assertTrue($store->delete($id));
         self::assertNull($store->active(1002));
         self::assertFalse($store->append($id, ['ms' => 1], 1003));
-        self::assertSame([], $store->rows($id));
+        self::assertSame([], iterator_to_array($store->rows($id)));
+        self::assertSame([], glob($this->dir . '/' . $id . '*'), 'nothing of it is left');
     }
 
     public function testAFullRecordingStops(): void
     {
-        $store = new RecordingStore($this->dir, 10);
+        $store = new RecordingStore($this->dir, 70);
         $id = $store->start(60, 1000)['id'] ?? '';
         self::assertTrue($store->append($id, ['url' => '/a-long-enough-path'], 1001));
-        self::assertFalse($store->append($id, ['url' => '/b'], 1002));
+        self::assertFalse($store->append($id, ['url' => '/b-long-enough-path'], 1002));
         self::assertNull($store->active(1003));
+        self::assertLessThanOrEqual(70, filesize($this->dir . '/' . $id . '.rows.php'), 'never more than allowed');
+    }
+
+    public function testALateRequestDoesNotEndTheNextRecording(): void
+    {
+        $store = new RecordingStore($this->dir, 70);
+        $old = $store->start(5, 1000)['id'] ?? '';
+        self::assertTrue($store->append($old, ['url' => '/a-long-enough-path'], 1001));
+        $store->stop(1002);
+        $new = $store->start(5, 1003)['id'] ?? '';
+        self::assertFalse($store->append($old, ['url' => '/b-long-enough-path'], 1004));
+        self::assertSame($new, $store->active(1005)['id'] ?? null);
+        self::assertTrue($store->stop(1006, $old));
+        self::assertSame($new, $store->active(1007)['id'] ?? null);
+    }
+
+    public function testAFormSentTwiceKeepsTheFirstRecording(): void
+    {
+        $store = new RecordingStore($this->dir);
+        $first = $store->start(5, 1000);
+        self::assertSame($first, $store->start(60, 1002));
+        self::assertCount(1, $store->all());
+    }
+
+    public function testAFailedStartLeavesNothingBehind(): void
+    {
+        $store = new RecordingStore($this->dir);
+        mkdir($this->dir . '/active.php', 0755, true);
+        self::assertNull($store->start(5, 1000));
+        rmdir($this->dir . '/active.php');
+        self::assertSame([], $store->all());
+        self::assertSame([], glob($this->dir . '/*.new'));
+    }
+
+    public function testABrowserSeesNothingOfTheFiles(): void
+    {
+        $store = new RecordingStore($this->dir);
+        $id = $store->start(5, 1000)['id'] ?? '';
+        $store->append($id, ['url' => '/<?php echo "seen"; ?>'], 1001);
+        $files = glob($this->dir . '/*.php');
+        self::assertIsArray($files);
+        self::assertCount(3, $files);
+        foreach ($files as $file) {
+            self::assertSame('', shell_exec(escapeshellarg(PHP_BINARY) . ' -n -d display_errors=1 ' . escapeshellarg($file)) ?? '', basename($file));
+        }
+    }
+
+    public function testALargeRecordingNeedsLittleMemory(): void
+    {
+        $store = new RecordingStore($this->dir);
+        $id = $store->start(5, 1000)['id'] ?? '';
+        $store->append($id, $this->row(1, [], ['full' => true]), 1001);
+        $line = json_encode($this->row(5, [['name' => str_repeat('A', 100), 'module' => 'x', 'ms' => 1, 'cached' => false]], ['full' => true])) . "\n";
+        file_put_contents($this->dir . '/' . $id . '.rows.php', str_repeat($line, 20000), FILE_APPEND);
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+        self::assertSame(20001, (new RecordingReport($store->rows($id)))->views);
+        self::assertLessThan(8 * 1024 * 1024, memory_get_peak_usage() - $before);
     }
 
     public function testOnlyTheNewestRecordingsAreKept(): void
@@ -103,7 +166,8 @@ final class RecordingTest extends TestCase
     public function testAPathIsNoRecording(): void
     {
         $store = new RecordingStore($this->dir);
-        self::assertSame([], $store->rows('../../mainfile'));
+        self::assertSame([], iterator_to_array($store->rows('../../mainfile')));
+        self::assertSame(0, $store->count('../../mainfile'));
         self::assertFalse($store->delete('../../mainfile'));
         self::assertFalse($store->append('../x', [], 1));
     }
@@ -171,18 +235,15 @@ final class RecordingTest extends TestCase
             ...array_fill(0, 15, $this->row(500, [], ['full' => false, 'url' => '/image.php'])),
             $this->row(900, [], ['full' => true, 'admin' => true]),
         ];
-        $areas = RecordingReport::split($rows);
-        self::assertSame([2, 1, 15], [count($areas['site']), count($areas['admin']), count($areas['other'])]);
+        $areas = ['site' => [], 'admin' => [], 'other' => []];
+        foreach ($rows as $row) {
+            $areas[RecordingReport::area($row)][] = $row;
+        }
+        self::assertSame(['site' => 2, 'admin' => 1, 'other' => 15], array_map(count(...), $areas));
         $found = RecordingAdvisor::advise(new RecordingReport($areas['site']), self::CALM, false, new RecordingReport($areas['other']));
         self::assertSame(['MAIN_MENU', 'OTHERS', 'FEW_VIEWS'], array_column($found, 'key'));
         self::assertSame([600, 30, 20], $found[0]['args']);
         self::assertSame([15, 500, '/image.php'], $found[1]['args']);
-    }
-
-    public function testAnOlderRecordingIsSplit(): void
-    {
-        $areas = RecordingReport::split([$this->row(1, [], ['parts' => ['render' => 5]]), $this->row(1, []), $this->row(1, [], ['admin' => true])]);
-        self::assertSame([1, 1, 1], array_map(count(...), array_values($areas)));
     }
 
     public function testWhatAllPagesOfTheAdministrationShareIsFound(): void

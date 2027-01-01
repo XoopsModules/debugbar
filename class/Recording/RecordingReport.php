@@ -39,11 +39,9 @@ final class RecordingReport
     /** What the code of the page takes at least, whichever page it is; 0 when fewer than three pages were seen */
     public readonly float $pageFloor;
 
-    /** @param list<array<string, mixed>> $rows */
-    public function __construct(array $rows)
+    /** @param iterable<array<string, mixed>> $rows */
+    public function __construct(iterable $rows)
     {
-        $this->views = count($rows);
-        $count = max(1, $this->views);
         $times = $parts = $blocks = $modules = $pages = $floors = [];
         $queries = 0;
         $queryMs = 0.0;
@@ -59,7 +57,7 @@ final class RecordingReport
             }
             $rowParts = is_array($row['parts'] ?? null) ? $row['parts'] : [];
             foreach (self::PARTS as $part) {
-                $parts[$part] = ($parts[$part] ?? 0.0) + self::number($rowParts[$part] ?? 0) / $count;
+                $parts[$part] = ($parts[$part] ?? 0.0) + self::number($rowParts[$part] ?? 0);
             }
             foreach (is_array($row['blocks'] ?? null) ? $row['blocks'] : [] as $block) {
                 if (! is_array($block)) {
@@ -72,7 +70,7 @@ final class RecordingReport
                 $blocks[$key]['cached'] += ($block['cached'] ?? false) === true ? 1 : 0;
             }
             foreach (is_array($row['listeners'] ?? null) ? $row['listeners'] : [] as $module => $listenerMs) {
-                $modules[(string) $module] = ($modules[(string) $module] ?? 0.0) + self::number($listenerMs) / $count;
+                $modules[(string) $module] = ($modules[(string) $module] ?? 0.0) + self::number($listenerMs);
             }
             $url = self::text($row['url'] ?? '');
             $pages[$url] ??= ['url' => $url, 'views' => 0, 'sum' => 0.0, 'max' => 0.0, 'queries' => 0];
@@ -83,6 +81,9 @@ final class RecordingReport
             $pageMs = self::number($rowParts['page'] ?? 0);
             $floors[$url] = min($floors[$url] ?? $pageMs, $pageMs);
         }
+        $this->views = count($times);
+        $count = max(1, $this->views);
+        $perView = static fn (float $sum): float => $sum / $count;
         sort($times);
         $middle = intdiv($this->views, 2);
         $this->avg = array_sum($times) / $count;
@@ -90,9 +91,9 @@ final class RecordingReport
         $this->max = $times === [] ? 0.0 : $times[$this->views - 1];
         $this->queries = (int) round($queries / $count);
         $this->queryMs = $timed === 0 ? null : $queryMs / $timed;
-        $this->parts = $parts;
+        $this->parts = array_map($perView, $parts);
         arsort($modules);
-        $this->modules = $modules;
+        $this->modules = array_map($perView, $modules);
 
         $blockRows = [];
         foreach ($blocks as $block) {
@@ -114,22 +115,17 @@ final class RecordingReport
      * A site answers more than pages: images through image.php, style sheets, scripts, redirects.
      * They have no blocks and no theme, so together with pages they would spoil every average.
      *
-     * @param list<array<string, mixed>> $rows
+     * @param array<string, mixed> $row
      *
-     * @return array{site: list<array<string, mixed>>, admin: list<array<string, mixed>>, other: list<array<string, mixed>>}
+     * @return 'site'|'admin'|'other'
      */
-    public static function split(array $rows): array
+    public static function area(array $row): string
     {
-        $areas = ['site' => [], 'admin' => [], 'other' => []];
-        foreach ($rows as $row) {
-            $admin = ($row['admin'] ?? false) === true;
-            $parts = is_array($row['parts'] ?? null) ? $row['parts'] : [];
-            // Recordings of the first test version do not say what a request was
-            $full = $row['full'] ?? ($admin || self::number($parts['render'] ?? 0) > 0);
-            $areas[$full !== true ? 'other' : ($admin ? 'admin' : 'site')][] = $row;
+        if (($row['full'] ?? false) !== true) {
+            return 'other';
         }
 
-        return $areas;
+        return ($row['admin'] ?? false) === true ? 'admin' : 'site';
     }
 
     /** The path that was asked for most often */
