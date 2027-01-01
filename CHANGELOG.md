@@ -4,6 +4,12 @@ All notable changes to the XOOPS DebugBar module are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses semantic versioning.
 
+## [1.5.1] - 2027-01-01
+
+### Fixed
+
+- The hints about a missing Tracy or Whoops library no longer recommend "composer require" in xoops_lib. XOOPS ships no composer.json there, and without it Composer deletes the other libraries of XOOPS.
+
 ## [1.5.0] - 2027-01-01
 
 ### Added

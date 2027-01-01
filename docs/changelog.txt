@@ -1,3 +1,9 @@
+<h5>1.5.1 - [2027-01-01]</h5>
+<hr>
+
+<strong>Fixed</strong>
+- The hints about a missing Tracy or Whoops library no longer recommend "composer require" in xoops_lib. XOOPS ships no composer.json there, and without it Composer deletes the other libraries of XOOPS.
+
 <h5>1.5.0 - [2027-01-01]</h5>
 <hr>
 
