@@ -19,17 +19,17 @@ use XoopsModules\Debugbar\Admin\AccessPolicy;
 use XoopsModules\Debugbar\Admin\AnalyticsBuilder;
 
 require_once __DIR__ . '/admin_header.php';
-xoops_cp_header();
+$moduleWorkspace->header();
 
 if (! AccessPolicy::isAllowed()) {
-    echo '<p style="color:#a00;font-weight:bold;">' . htmlspecialchars(_AM_DEBUGBAR_AN_FORBIDDEN, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
+    echo '<p style="color:var(--danger, #a00);font-weight:bold;">' . htmlspecialchars(_AM_DEBUGBAR_AN_FORBIDDEN, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</p>';
     require_once __DIR__ . '/admin_footer.php';
 
     return;
 }
 
 $adminObject = Admin::getInstance();
-$adminObject->displayNavigation(basename(__FILE__));
+$moduleWorkspace->navigation($adminObject, basename(__FILE__));
 
 /**
  * Escape for HTML output.
@@ -52,7 +52,7 @@ $esc = static function ($value): string {
 $table = static function (string $title, array $headers, array $rows) use ($esc): string {
     $html = '<h3 style="margin:18px 0 6px;">' . $esc($title) . '</h3>';
     if ([] === $rows) {
-        $html .= '<p style="color:#777;">' . $esc(_AM_DEBUGBAR_AN_NODATA) . '</p>';
+        $html .= '<p style="color:var(--text-secondary, #777);">' . $esc(_AM_DEBUGBAR_AN_NODATA) . '</p>';
 
         return $html;
     }
@@ -97,7 +97,7 @@ if ('' !== $file) {
     $record = $builder->flightRecord($file);
     echo '<p><a href="analytics.php">&larr; ' . $esc(_AM_DEBUGBAR_AN_BACK) . '</a></p>';
     if (null === $record) {
-        echo '<p style="color:#a00;">' . $esc(_AM_DEBUGBAR_AN_RECORD_MISSING) . '</p>';
+        echo '<p style="color:var(--danger, #a00);">' . $esc(_AM_DEBUGBAR_AN_RECORD_MISSING) . '</p>';
     } else {
         echo '<h3>' . $esc(_AM_DEBUGBAR_AN_RECORD) . ': ' . $esc($record['url'] ?? $file) . '</h3>';
         echo '<pre style="background:#f7f7f7;border:1px solid #ddd;padding:10px;overflow:auto;max-height:70vh;">'
@@ -115,7 +115,7 @@ if ('' !== $cgFile) {
     echo '<p><a href="analytics.php">&larr; ' . $esc(_AM_DEBUGBAR_AN_BACK) . '</a></p>';
     $top = $builder->cachegrindTop($cgFile);
     if (null === $top) {
-        echo '<p style="color:#a00;">' . $esc(_AM_DEBUGBAR_AN_CG_MISSING) . '</p>';
+        echo '<p style="color:var(--danger, #a00);">' . $esc(_AM_DEBUGBAR_AN_CG_MISSING) . '</p>';
     } else {
         $result = $top['result'];
         echo '<h3>' . $esc(basename($cgFile)) . '</h3>';
@@ -131,7 +131,7 @@ if ('' !== $cgFile) {
             $totalFormatted = '≥ ' . $totalFormatted . ' (' . _AM_DEBUGBAR_AN_CG_PARTIAL . ')';
         }
 
-        echo '<p style="color:#555;">'
+        echo '<p style="color:var(--text-secondary, #555);">'
             . $esc($top['path']) . '<br>'
             . $esc(_AM_DEBUGBAR_AN_CG_CREATOR) . ': ' . $esc($result->creator ?? '—') . ' &nbsp; '
             . $esc(_AM_DEBUGBAR_AN_CG_COMMAND) . ': ' . $esc($result->command ?? '—') . '<br>'
@@ -141,7 +141,7 @@ if ('' !== $cgFile) {
             . '</p>';
 
         if ([] !== $result->warnings) {
-            echo '<ul style="color:#a60;">';
+            echo '<ul style="color:var(--warning, #a60);">';
             foreach ($result->warnings as $warning) {
                 echo '<li>' . $esc($warning) . '</li>';
             }
@@ -169,7 +169,7 @@ if ('' !== $cgFile) {
 
         foreach ($result->warnings as $warning) {
             if (str_starts_with($warning, 'recursion')) {
-                echo '<p style="color:#a60;">' . $esc(_AM_DEBUGBAR_AN_CG_RECURSION_NOTE) . '</p>';
+                echo '<p style="color:var(--warning, #a60);">' . $esc(_AM_DEBUGBAR_AN_CG_RECURSION_NOTE) . '</p>';
 
                 break;
             }
@@ -197,7 +197,7 @@ echo '<p>' . implode(' | ', $windows)
     . ' &nbsp;&mdash;&nbsp; ' . $esc(sprintf(_AM_DEBUGBAR_AN_ROWCOUNT, (int) $data['row_count'])) . '</p>';
 
 if (true !== $data['table_exists']) {
-    echo '<p style="color:#a00;font-weight:bold;">' . $esc(_AM_DEBUGBAR_AN_NOTABLE) . '</p>';
+    echo '<p style="color:var(--danger, #a00);font-weight:bold;">' . $esc(_AM_DEBUGBAR_AN_NOTABLE) . '</p>';
 }
 
 // ---- OPcache health card -------------------------------------------------------
@@ -212,7 +212,7 @@ if (isset($opcache['available']) && true === $opcache['available']) {
         . $esc(_AM_DEBUGBAR_AN_OPCACHE_SCRIPTS) . ': ' . $esc($opcache['cached_scripts']) . ' &nbsp; '
         . $esc(_AM_DEBUGBAR_AN_OPCACHE_RESTARTS) . ': <span style="color:' . $restartColor . ';">' . $esc($opcache['restarts']) . '</span></p>';
 } else {
-    echo '<h3 style="margin:18px 0 6px;">' . $esc(_AM_DEBUGBAR_AN_OPCACHE) . '</h3><p style="color:#777;">'
+    echo '<h3 style="margin:18px 0 6px;">' . $esc(_AM_DEBUGBAR_AN_OPCACHE) . '</h3><p style="color:var(--text-secondary, #777);">'
         . $esc(_AM_DEBUGBAR_AN_OPCACHE_OFF) . '</p>';
 }
 
@@ -327,7 +327,7 @@ foreach ($data['flight_records'] as $record) {
     $rows[] = [
         $esc(formatTimestamp($record['created'], 'mysql')),
         true === $record['violation']
-            ? '<span style="color:#a00;font-weight:bold;">' . $esc(_AM_DEBUGBAR_AN_VIOLATION) . '</span>'
+            ? '<span style="color:var(--danger, #a00);font-weight:bold;">' . $esc(_AM_DEBUGBAR_AN_VIOLATION) . '</span>'
             : $esc(_AM_DEBUGBAR_AN_OK),
         $esc($record['request_id']),
         $esc(number_format($record['bytes'] / 1024, 1) . ' KB'),
@@ -361,7 +361,7 @@ echo '<p>'
     . '</p>';
 
 if (isset($xdebug['shared_dir_warning']) && true === $xdebug['shared_dir_warning']) {
-    echo '<p style="color:#a60;">' . $esc(_AM_DEBUGBAR_AN_CG_SHARED_DIR) . '</p>';
+    echo '<p style="color:var(--warning, #a60);">' . $esc(_AM_DEBUGBAR_AN_CG_SHARED_DIR) . '</p>';
 }
 
 if (true !== $xdebug['can_trigger']) {
@@ -412,6 +412,6 @@ echo '<form method="post" action="analytics.php" style="margin:8px 0;" onsubmit=
     . '<button type="submit" class="formButton">' . $esc(_AM_DEBUGBAR_AN_CG_PURGE) . '</button>'
     . '</form>';
 
-echo '<p style="color:#777;">' . $esc(_AM_DEBUGBAR_AN_CG_ALTERNATIVES) . '</p>';
+echo '<p style="color:var(--text-secondary, #777);">' . $esc(_AM_DEBUGBAR_AN_CG_ALTERNATIVES) . '</p>';
 
 require_once __DIR__ . '/admin_footer.php';

@@ -18,6 +18,8 @@
 namespace {
     function xoops_getHandler(string $name, bool $optional = false): mixed {}
 
+    const _NOPERM = '';
+
     function redirect_header(string $url, int $time = 3, string $message = ''): void {}
 
     function formatTimestamp(mixed $time, string $format = 'l', string $timeoffset = ''): string {}
@@ -205,6 +207,9 @@ namespace {
         public function getInfo(string $name = ''): mixed {}
 
         public function dirname(): string {}
+
+        /** @return array<int, array<string, mixed>> */
+        public function getAdminMenu(): array {}
 
         public static function getByDirname(string $dirname): ?XoopsModule {}
     }
@@ -398,6 +403,8 @@ namespace Xmf\Module {
         public function displayButton(string $position = ''): void {}
 
         public function displayAbout(bool $logo = false): void {}
+
+        public function renderAbout(bool $logo = false): string {}
 
         public function addInfoBox(string $title): void {}
 

@@ -81,7 +81,7 @@ final class EventListenerProxy
             // `finally`, not a trailing statement: a listener that throws is
             // still a listener that spent time, and swallowing its exception
             // here would change behaviour the module is only meant to observe.
-            $this->spy->addListenerTime($this->index, (microtime(true) - $start) * 1000);
+            $this->spy->addListenerTime($this->index, (microtime(true) - $start) * 1000, $this->listener);
         }
     }
 

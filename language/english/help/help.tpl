@@ -56,7 +56,8 @@
     <div class="even">
         <ul>
             <li><strong>Home:</strong> shows the effective debug state and provides protected controls for XOOPS Debug, the DebugBar toolbar, and an available Tracy bootstrap.</li>
-            <li><strong>Analytics:</strong> identifies slow URLs, repeated queries, per-module trends, budget violations, flight records, OPcache health, and Xdebug profiles.</li>
+            <li><strong>Record:</strong> measures all page views for 5 to 60 minutes and stops by itself. Then it shows which blocks and modules take the time and what you can do. Debug mode is not needed, and visitors see nothing of it.</li>
+<li><strong>Analytics:</strong> identifies slow URLs, repeated queries, per-module trends, budget violations, flight records, OPcache health, and Xdebug profiles.</li>
             <li><strong>Logs:</strong> reads a bounded tail of allowlisted XOOPS and Monolog files and formats structured entries.</li>
             <li><strong>Diagnostics:</strong> checks runtime versions, themes, optional libraries, writable storage, theme files, and EXPLAIN-key readiness without displaying secrets or absolute paths.</li>
         </ul>

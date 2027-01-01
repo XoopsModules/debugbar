@@ -21,6 +21,9 @@ use XoopsModules\Debugbar\Collector\PreloadEventSpy;
 use XoopsModules\Debugbar\Collector\TemplateResource;
 use XoopsModules\Debugbar\DebugbarLogger;
 use XoopsModules\Debugbar\RayLogger;
+use XoopsModules\Debugbar\Recording\RecordingStore;
+use XoopsModules\Debugbar\Recording\RequestRecorder;
+use XoopsModules\Debugbar\RequestShape;
 use XoopsModules\Debugbar\SessionTokens;
 
 defined('XOOPS_ROOT_PATH') || exit('Restricted access');
@@ -42,6 +45,9 @@ class DebugbarCorePreload extends XoopsPreloadItem
 {
     /** Watches the event table when collect_events is on; null when not installed. */
     private static ?PreloadEventSpy $eventSpy = null;
+
+    /** Measures this page view while a recording runs; otherwise null. */
+    private static ?RequestRecorder $recorder = null;
 
     /** Observes template resolution when collect_templates is on; null when not installed. */
     private static ?TemplateResource $templateResource = null;
@@ -82,6 +88,7 @@ class DebugbarCorePreload extends XoopsPreloadItem
             // so the spy records unconditionally and common.end below either
             // keeps it or puts the plain array back.
             self::$eventSpy = PreloadEventSpy::install(self::preload());
+            self::startRecorder();
 
             // Ray is intentionally NOT enabled here. Enabling it at common.start
             // (before authentication) let early bootstrap log/SQL entries reach
@@ -210,8 +217,11 @@ class DebugbarCorePreload extends XoopsPreloadItem
         // common.start can finally be judged. Uninstalling puts the plain array
         // back, which is the state every request should end in unless an admin
         // asked for events.
+        // A recording keeps the spy for its own measuring, but shows nothing of it.
         if (null !== self::$eventSpy && (! $logger->isEnabled() || ! self::configEnabled('collect_events'))) {
-            self::$eventSpy->uninstall(self::preload());
+            if (null === self::$recorder) {
+                self::$eventSpy->uninstall(self::preload());
+            }
             self::$eventSpy = null;
         }
 
@@ -383,6 +393,67 @@ class DebugbarCorePreload extends XoopsPreloadItem
 
         $logger->stopTime('XOOPS');
         $logger->renderDebugBar();
+    }
+
+    /**
+     * core.class.theme_blocks.retrieveBlocks — the blocks of this page are known.
+     *
+     * @param array<int, mixed> $args event arguments; [2] is the list of XoopsBlock
+     * @return void
+     */
+    public static function eventCoreClassTheme_blocksRetrieveBlocks(array $args): void
+    {
+        if (null === self::$recorder || ! is_array($args[2] ?? null)) {
+            return;
+        }
+        foreach ($args[2] as $block) {
+            if ($block instanceof \XoopsObject) {
+                $module = (string) $block->getVar('dirname', 'n');
+                // XOOPS 2.8 keeps the name of a constant here and translates it for the page
+                $label = function_exists('xoops_localizeLabel') ? (string) xoops_localizeLabel((string) $block->getVar('name', 'n'), $module) : '';
+                self::$recorder->plan((string) $block->getVar('name'), $module, (string) $block->getVar('show_func', 'n'), $label);
+            }
+        }
+    }
+
+    /** Measure this page view when a recording runs. Without one, this costs a single is_file(). */
+    private static function startRecorder(): void
+    {
+        $now = microtime(true);
+        $store = new RecordingStore();
+        $recording = $store->active((int) $now);
+        if (null === $recording) {
+            return;
+        }
+        $requestStart = $_SERVER['REQUEST_TIME_FLOAT'] ?? null;
+        $recorder = new RequestRecorder(is_numeric($requestStart) ? (float) $requestStart : $now, $now);
+        self::$recorder = $recorder;
+        self::$eventSpy?->setRecorder($recorder);
+        self::xoopsLogger()->addLogger($recorder);
+
+        // At the very end, so that pages that stop early (a redirect, a download) count, too
+        register_shutdown_function(static function () use ($recorder, $store, $recording): void {
+            try {
+                // Without the query: an address inside a parameter says nothing about this page
+                $url = RequestShape::normalizePath((string) ($_SERVER['REQUEST_URI'] ?? ''), 200);
+                // The pages of DebugBar itself would only blur the picture
+                if (str_contains($url, '/modules/debugbar/')) {
+                    return;
+                }
+                $module = $GLOBALS['xoopsModule'] ?? null;
+                $store->append($recording['id'], [
+                    'url' => $url,
+                    'module' => $module instanceof \XoopsModule ? (string) $module->getVar('dirname', 'n') : '',
+                    'admin' => str_contains($url, '/admin/') || str_contains($url, '/admin.php'),
+                ] + $recorder->finish(static function (string $class): string {
+                    $file = class_exists($class, false) ? str_replace('\\', '/', (string) (new \ReflectionClass($class))->getFileName()) : '';
+
+                    return 1 === preg_match('~/modules/([^/]+)/~', $file, $match) ? $match[1] : $class;
+                }), time());
+            } catch (\Throwable) {
+                // A lost measurement is no reason to disturb a page
+            }
+        });
     }
 
     /**
